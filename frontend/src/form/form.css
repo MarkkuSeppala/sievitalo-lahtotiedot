@@ -1,14 +1,5 @@
 .planning {
-  --ink: #253328;
-  --green: #426441;
-  --muted: #576058;
-  --line: #dce1d9;
-  --paper: #f1f1e9;
   min-height: 100dvh;
-  background: #fafbf8;
-  color: #212821;
-  font: 400 16px/1.55 'Inter Variable', 'Segoe UI', sans-serif;
-  letter-spacing: -.015em;
 }
 .planning .wrap { width: min(1056px, 100% - 80px); margin-inline: auto; }
 .planning h1, .planning h2 {

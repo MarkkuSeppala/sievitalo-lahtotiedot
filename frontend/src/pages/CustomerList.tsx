@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
+import { DataState, PageHeading, SearchBox } from '../components/StaffUI';
+import { formatDate, staffApi, useStaffData } from '../utils/staff';
 
 interface Customer {
   id: number;
@@ -9,188 +12,102 @@ interface Customer {
   email: string;
   token: string;
   created_at: string;
-  submission_count: number;
+  submission_count: number | string;
   last_submission: string | null;
   edustaja_email?: string | null;
 }
 
 export default function CustomerList() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [customerToDelete, setCustomerToDelete] = useState<Customer | null>(null);
   const { user } = useAuth();
+  const { data, error, retry } = useStaffData<{ customers: Customer[] }>('/customers');
+  const [query, setQuery] = useState('');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, setSelected] = useState<Customer>();
+  const [busy, setBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  const customers = data?.customers || [];
+  const visible = customers.filter(item =>
+    `${item.name} ${item.email} ${item.edustaja_email || ''}`.toLowerCase().includes(query.trim().toLowerCase()));
 
-  useEffect(() => {
-    fetchCustomers();
-  }, []);
-
-  const fetchCustomers = async () => {
+  async function remove() {
+    if (!selected || busy) return;
+    setBusy(true);
+    setDeleteError(false);
     try {
-      const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/customers`);
-      setCustomers(response.data.customers);
-    } catch (error) {
-      console.error('Error fetching customers:', error);
+      await axios.delete(`${staffApi}/customers/${selected.id}`);
+      dialog.current?.close();
+      retry();
+    } catch {
+      setDeleteError(true);
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
-  };
-
-  const handleDeleteClick = (customer: Customer) => {
-    setCustomerToDelete(customer);
-    setShowConfirm(true);
-  };
-
-  const handleDeleteConfirm = async () => {
-    if (!customerToDelete) return;
-
-    setDeletingId(customerToDelete.id);
-    try {
-      await axios.delete(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/customers/${customerToDelete.id}`
-      );
-      setCustomers(customers.filter((c) => c.id !== customerToDelete.id));
-      setShowConfirm(false);
-      setCustomerToDelete(null);
-    } catch (error: any) {
-      console.error('Error deleting customer:', error);
-      alert(error.response?.data?.error || 'Asiakkaan poisto epäonnistui');
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  const handleDeleteCancel = () => {
-    setShowConfirm(false);
-    setCustomerToDelete(null);
-  };
-
-  if (loading) {
-    return <div className="container">Ladataan...</div>;
   }
 
   return (
-    <div className="container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h1>Asiakkaat</h1>
-        {(user?.role === 'edustaja' || user?.role === 'admin') && (
-          <Link to="/customers/new" className="btn btn-primary">
-            Luo uusi asiakastunnus
-          </Link>
-        )}
-      </div>
-
-      <div className="card">
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '2px solid #ddd' }}>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Nimi</th>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Sähköposti</th>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Luotu</th>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Vastauksia</th>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Edustaja</th>
-              <th style={{ padding: '10px', textAlign: 'left' }}>Toiminnot</th>
-            </tr>
-          </thead>
-          <tbody>
-            {customers.map((customer) => (
-              <tr key={customer.id} style={{ borderBottom: '1px solid #ddd' }}>
-                <td style={{ padding: '10px' }}>{customer.name}</td>
-                <td style={{ padding: '10px' }}>{customer.email}</td>
-                <td style={{ padding: '10px' }}>
-                  {new Date(customer.created_at).toLocaleDateString('fi-FI')}
-                </td>
-                <td style={{ padding: '10px' }}>{customer.submission_count || 0}</td>
-                <td style={{ padding: '10px' }}>{customer.edustaja_email ?? '–'}</td>
-                <td style={{ padding: '10px' }}>
-                  <a
-                    href={`${window.location.origin}/form/${customer.token}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary"
-                    style={{ marginRight: '5px', textDecoration: 'none', display: 'inline-block' }}
-                  >
-                    Avaa lomake
-                  </a>
-                  {customer.submission_count > 0 && (
-                    <Link to={`/submissions?token=${customer.token}`} className="btn btn-primary" style={{ marginRight: '5px' }}>
-                      Vastaukset
-                    </Link>
-                  )}
-                  {user?.role === 'admin' && (
-                    <button
-                      onClick={() => handleDeleteClick(customer)}
-                      className="btn"
-                      style={{
-                        backgroundColor: '#dc3545',
-                        color: 'white',
-                        border: 'none',
-                        padding: '6px 12px',
-                        borderRadius: '4px',
-                        cursor: deletingId === customer.id ? 'wait' : 'pointer',
-                        opacity: deletingId === customer.id ? 0.6 : 1
-                      }}
-                      disabled={deletingId === customer.id}
-                    >
-                      {deletingId === customer.id ? 'Poistetaan...' : 'Poista'}
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {showConfirm && customerToDelete && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: 'white',
-              padding: '30px',
-              borderRadius: '8px',
-              maxWidth: '500px',
-              width: '90%'
-            }}
-          >
-            <h2 style={{ marginTop: 0 }}>Vahvista poisto</h2>
-            <p>
-              Haluatko varmasti poistaa asiakkaan <strong>{customerToDelete.name}</strong> (
-              {customerToDelete.email})?
-            </p>
-            <p style={{ color: '#dc3545', fontSize: '14px' }}>
-              Tämä poistaa myös kaikki asiakkaan vastaukset ja tiedostot. Toimintoa ei voi perua.
-            </p>
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px' }}>
-              <button onClick={handleDeleteCancel} className="btn btn-secondary">
-                Peruuta
-              </button>
-              <button
-                onClick={handleDeleteConfirm}
-                className="btn"
-                style={{ backgroundColor: '#dc3545', color: 'white', border: 'none' }}
-              >
-                Poista
-              </button>
-            </div>
-          </div>
+    <>
+      <PageHeading title="Asiakkaat" actions={user?.role !== 'suunnittelija' &&
+        <Link to="/customers/new" className="button primary"><Plus size={18} />Uusi asiakas</Link>} />
+      <section className="shell content">
+        <div className="split toolbar">
+          <SearchBox label="Hae asiakasta tai edustajaa" value={query} onChange={setQuery} />
+          {data && <span className="result-count" role="status">{visible.length} {visible.length === 1 ? 'asiakas' : 'asiakasta'}</span>}
         </div>
+        <div className="panel">
+          {!visible.length ? (
+            <DataState error={error} retry={retry} empty={data && (customers.length ? 'Haulla ei löytynyt asiakkaita.' : 'Ei vielä asiakkaita.')} />
+          ) : (
+            <table aria-label="Asiakkaat">
+              <thead><tr><th>Asiakas</th><th>Luotu</th><th>Edustaja</th><th>Vastaukset</th><th>Toiminnot</th></tr></thead>
+              <tbody>
+                {visible.map(item => (
+                  <tr key={item.id}>
+                    <td><strong>{item.name}</strong><small>{item.email}</small></td>
+                    <td data-label="Luotu">{formatDate(item.created_at)}</td>
+                    <td data-label="Edustaja">{item.edustaja_email || '–'}</td>
+                    <td data-label="Vastaukset">
+                      {Number(item.submission_count) > 0 ? (
+                        <div>
+                          <Link to={`/submissions?token=${encodeURIComponent(item.token)}`} className="text-link">
+                            {item.submission_count} {Number(item.submission_count) === 1 ? 'vastaus' : 'vastausta'}
+                          </Link>
+                          <small>Viimeisin {formatDate(item.last_submission)}</small>
+                        </div>
+                      ) : 'Ei vielä vastauksia'}
+                    </td>
+                    <td>
+                      <div className="actions">
+                        <a className="text-link" href={`/form/${encodeURIComponent(item.token)}`} target="_blank" rel="noopener noreferrer">
+                          Avaa lomake <ExternalLink size={15} />
+                        </a>
+                        {user?.role === 'admin' && (
+                          <button className="icon-button remove" title="Poista asiakas" aria-label={`Poista asiakas: ${item.name}`}
+                            onClick={() => { setSelected(item); setDeleteError(false); dialog.current?.showModal(); }}>
+                            <Trash2 size={17} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+      {user?.role === 'admin' && (
+        <dialog ref={dialog} aria-labelledby="delete-title" className="panel staff-form"
+          onCancel={event => { if (busy) event.preventDefault(); }}>
+          <h2 id="delete-title">Poistetaanko asiakas?</h2>
+          <div><strong>{selected?.name}</strong><p>{selected?.email}</p></div>
+          <p>Myös kaikki asiakkaan vastaukset ja liitteet poistetaan. Tätä ei voi perua.</p>
+          {deleteError && <p role="alert">Asiakkaan poistaminen epäonnistui. Yritä uudelleen.</p>}
+          <div className="actions">
+            <button className="button" disabled={busy} onClick={() => dialog.current?.close()}>Peruuta</button>
+            <button className="button danger" disabled={busy} onClick={remove}>{busy ? 'Poistetaan…' : 'Poista asiakas'}</button>
+          </div>
+        </dialog>
       )}
-    </div>
+    </>
   );
 }
-

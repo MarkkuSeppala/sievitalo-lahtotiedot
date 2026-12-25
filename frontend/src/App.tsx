@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useMatch } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import CustomerList from './pages/CustomerList';
@@ -11,106 +11,40 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import Header from './components/Header';
 import BackendWarmupGate from './components/BackendWarmupGate';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+function StaffLayout() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div>Loading...</div>;
+    return <p className="staff-loading" role="status">Tarkistetaan kirjautumista…</p>;
   }
 
   if (!user) {
     return <Navigate to="/login" />;
   }
 
-  return <>{children}</>;
-}
-
-function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return <div>Loading...</div>;
-  }
-
-  if (!user) {
-    return <Navigate to="/login" />;
-  }
-
-  if (user.role !== 'admin') {
-    return (
-      <div className="container">
-        <div className="card">
-          <h2>Pääsy kielletty</h2>
-          <p>Sinulla ei ole oikeuksia tähän sivuun.</p>
-        </div>
-      </div>
-    );
-  }
-
-  return <>{children}</>;
+  return <div className="staff"><Header /><main><Outlet /></main></div>;
 }
 
 function AppRoutes() {
   const { user } = useAuth();
-  const customerForm = useMatch('/form/:token');
 
   return (
-    <>
-      {user && !customerForm && <Header />}
-      <Routes>
-        <Route path="/login" element={<Login />} />
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/customers"
-          element={
-            <ProtectedRoute>
-              <CustomerList />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/customers/new"
-          element={
-            <ProtectedRoute>
-              <CreateCustomer />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/form/:token" element={<FormView />} />
-        <Route
-          path="/submissions"
-          element={
-            <ProtectedRoute>
-              <SubmissionList />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/submissions/:id"
-          element={
-            <ProtectedRoute>
-              <SubmissionView />
-            </ProtectedRoute>
-          }
-        />
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/form/:token" element={<FormView />} />
+      <Route element={<StaffLayout />}>
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/customers" element={<CustomerList />} />
+        <Route path="/customers/new" element={<CreateCustomer />} />
+        <Route path="/submissions" element={<SubmissionList />} />
+        <Route path="/submissions/:id" element={<SubmissionView />} />
         <Route
           path="/representatives/new"
-          element={
-            <AdminRoute>
-              <CreateRepresentative />
-            </AdminRoute>
-          }
+          element={user?.role === 'admin' ? <CreateRepresentative /> : <Navigate to="/dashboard" replace />}
         />
-        <Route path="/" element={<Navigate to="/dashboard" />} />
-      </Routes>
-    </>
+      </Route>
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
   );
 }
 

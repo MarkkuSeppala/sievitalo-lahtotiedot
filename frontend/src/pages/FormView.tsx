@@ -4,7 +4,6 @@ import { Check, ChevronRight, CircleHelp, Cloud, CloudAlert, CloudUpload, Send, 
 import SectionEditor from '../form/SectionEditor';
 import { changedSections, sectionProgress, sections, type Section } from '../form/sections';
 import { useDraft, type Draft } from '../form/useDraft';
-import '@fontsource-variable/inter';
 import '../form/form.css';
 
 type Panel = Section | 'help' | 'profile' | 'submit';

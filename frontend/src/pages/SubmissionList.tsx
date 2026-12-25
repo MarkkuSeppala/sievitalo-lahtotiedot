@@ -1,119 +1,43 @@
-import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import { DataState, PageHeading, SearchBox, SubmissionStatus } from '../components/StaffUI';
+import { formatDate, useStaffData, type Submission } from '../utils/staff';
 
-interface Submission {
-  id: number;
-  status: string;
-  submitted_at: string | null;
-  created_at: string;
-  version?: number | null;
-  customer_name: string;
-  customer_email: string;
-  token: string;
-}
-
-export default function SubmissionList() {
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
-
-  useEffect(() => {
-    if (token) {
-      fetchByCustomer(token);
-    } else {
-      fetchAll();
-    }
-  }, [token]);
-
-  const fetchAll = async () => {
-    try {
-      const response = await axios.get(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions`);
-      setSubmissions(response.data.submissions);
-    } catch (error) {
-      console.error('Error fetching submissions:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchByCustomer = async (customerToken: string) => {
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/customers/${customerToken}/submissions`
-      );
-      setSubmissions(response.data.submissions);
-    } catch (error) {
-      console.error('Error fetching submissions:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) {
-    return <div className="container">Ladataan...</div>;
-  }
+export function SubmissionTable({ recent, token }: { recent?: boolean; token?: string | null }) {
+  const [params, setParams] = useSearchParams();
+  const query = token || recent ? '' : params.get('q') || '';
+  const setQuery = (q: string) => setParams(q ? { q } : {}, { replace: true });
+  const from = recent ? '/dashboard' : `/submissions${params.size ? `?${params}` : ''}`;
+  const path = token ? `/customers/${encodeURIComponent(token)}/submissions` : '/submissions';
+  const { data, error, retry } = useStaffData<{ submissions: Submission[] }>(path);
+  const rows = data?.submissions || [];
+  const visible = recent ? rows.slice(0, 5) : rows.filter(item =>
+    `${item.customer_name} ${item.customer_email}`.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
-    <div className="container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h1>Lomakkeiden vastaukset</h1>
-        {!token && (
-          <Link to="/customers" className="btn btn-secondary">
-            Takaisin asiakkaisiin
-          </Link>
-        )}
-      </div>
-
-      <div className="card">
-        {submissions.length === 0 ? (
-          <p>Ei vastauksia vielä.</p>
+    <>
+      {!recent && <div className="split toolbar">
+        {token ? <h2>{rows[0]?.customer_name || 'Asiakkaan vastaukset'}</h2>
+          : <SearchBox value={query} onChange={setQuery} label="Hae nimellä tai sähköpostilla" />}
+        {data && <span className="result-count" role="status">{visible.length} {visible.length === 1 ? 'vastaus' : 'vastausta'}</span>}
+      </div>}
+      <div className="panel">
+        {!visible.length ? (
+          <DataState error={error} retry={retry} empty={data && (rows.length ? 'Haulla ei löytynyt vastauksia.' : 'Ei vielä lähetettyjä vastauksia.')} />
         ) : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr style={{ borderBottom: '2px solid #ddd' }}>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Asiakas</th>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Versio</th>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Status</th>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Lähetetty</th>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Toiminnot</th>
-              </tr>
-            </thead>
+          <table aria-label={recent ? 'Viimeisimmät vastaukset' : 'Vastaukset'}>
+            <thead><tr><th>Asiakas</th><th>Lähetysaika</th><th>Versio</th><th>Tila</th><th aria-label="Avaa vastaus" /></tr></thead>
             <tbody>
-              {submissions.map((submission) => (
-                <tr key={submission.id} style={{ borderBottom: '1px solid #ddd' }}>
-                  <td style={{ padding: '10px' }}>
-                    <div>
-                      <strong>{submission.customer_name}</strong>
-                      <br />
-                      <small>{submission.customer_email}</small>
-                    </div>
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    {submission.version ? `#${submission.version}` : '-'}
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <span
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        backgroundColor: submission.status === 'submitted' ? '#28a745' : '#ffc107',
-                        color: 'white',
-                        fontSize: '12px'
-                      }}
-                    >
-                      {submission.status === 'submitted' ? 'Lähetetty' : 'Luonnos'}
-                    </span>
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    {submission.submitted_at
-                      ? new Date(submission.submitted_at).toLocaleString('fi-FI')
-                      : '-'}
-                  </td>
-                  <td style={{ padding: '10px' }}>
-                    <Link to={`/submissions/${submission.id}`} className="btn btn-primary">
-                      Tarkastele
+              {visible.map(item => (
+                <tr key={item.id}>
+                  <td><strong>{item.customer_name}</strong><small>{item.customer_email}</small></td>
+                  <td data-label="Lähetysaika">{formatDate(item.submitted_at, true)}</td>
+                  <td data-label="Versio">{item.version ?? '–'}</td>
+                  <td data-label="Tila"><SubmissionStatus status={item.status} /></td>
+                  <td>
+                    <Link className="text-link" aria-label={`Avaa vastaus: ${item.customer_name}, versio ${item.version ?? '–'}`}
+                      to={`/submissions/${item.id}`} state={{ from }}>
+                      Avaa <ChevronRight size={17} />
                     </Link>
                   </td>
                 </tr>
@@ -122,7 +46,19 @@ export default function SubmissionList() {
           </table>
         )}
       </div>
-    </div>
+    </>
   );
 }
 
+export default function SubmissionList() {
+  const [params] = useSearchParams();
+  const token = params.get('token');
+  return (
+    <>
+      <PageHeading title="Vastaukset" back={token ? ['/customers', 'Asiakkaat'] : undefined} />
+      <section className="shell content">
+        <SubmissionTable key={token} token={token} />
+      </section>
+    </>
+  );
+}

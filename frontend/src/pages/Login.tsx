@@ -1,66 +1,51 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
+import axios from 'axios';
+import { PasswordField } from '../components/StaffUI';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { login, user, loading } = useAuth();
   const [error, setError] = useState('');
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     setError('');
-
+    setBusy(true);
     try {
-      await login(email, password);
-      navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Kirjautuminen epäonnistui');
+      await login(String(form.get('email')).trim(), String(form.get('password')));
+    } catch (err) {
+      setError(axios.isAxiosError(err) && err.response?.status === 401
+        ? 'Tarkista sähköpostiosoite ja salasana.' : 'Kirjautuminen epäonnistui. Yritä uudelleen.');
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
+  if (user) return <Navigate to="/dashboard" replace />;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
-      <img
-        src="/sievitalo-logo.png"
-        alt="Sievitalo"
-        style={{
-          height: '120px',
-          width: 'auto',
-          objectFit: 'contain',
-          marginBottom: '30px'
-        }}
-      />
-      <div className="card" style={{ width: '400px' }}>
-        <h1 style={{ marginBottom: '20px', textAlign: 'center' }}>Kirjaudu sisään</h1>
-        <form onSubmit={handleSubmit}>
-          <div className="form-group">
-            <label>Sähköposti</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Salasana</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </div>
-          {error && <div className="error">{error}</div>}
-          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-            Kirjaudu
+    <main className="staff login">
+      <div className="shell">
+        <div className="login-brand">
+          <img className="brand" src="/sievitalo-tunnus.png" alt="Sievitalo" />
+          <h1>Suunnittelun lähtötiedot</h1>
+          <img className="house" src="/talo.png" alt="" />
+        </div>
+        <form className="panel staff-form" onSubmit={handleSubmit}>
+          <div><h2>Kirjaudu sisään</h2><p>Henkilökunnan työpöytä</p></div>
+          <label className="field">Sähköposti
+            <input type="email" name="email" autoComplete="username" required />
+          </label>
+          <PasswordField />
+          {error && <p role="alert">{error}</p>}
+          <button className="button primary" disabled={busy || loading}>
+            {busy ? 'Kirjaudutaan…' : 'Kirjaudu sisään'} <ArrowRight size={18} />
           </button>
         </form>
       </div>
-    </div>
+    </main>
   );
 }
-

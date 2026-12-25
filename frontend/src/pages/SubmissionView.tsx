@@ -1,473 +1,206 @@
-import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Download, FileArchive, FileText, Paperclip } from 'lucide-react';
 import axios from 'axios';
+import { DataState, PageHeading, SubmissionStatus } from '../components/StaffUI';
+import { sections, type Attachments } from '../form/sections';
+import { formatDate, staffApi, useStaffData, type Submission } from '../utils/staff';
 
-// Mapping of field names to human-readable labels (exact labels from the form)
-const FILE_FIELD_LABELS: Record<string, string> = {
-  kaavaote: 'Kaavaote, kaavamääräykset, rakentamistapaohjeet',
-  tonttikartta: 'Virallinen tonttikartta asemapiirroksen laatimista varten myös sähköisenä dwg-muodossa',
-  vesi_viemari_lausunto: 'Mikäli vesi- ja viemäriliitoskohtalausunto ja johtokartta tarvitaan, lataa dokumentit tässä.',
-  sijoitusluonnos: 'Sijoitusluonnos',
-  pohjatutkimus: 'Pohjatutkimusaineisto (maaperätutkimus ja perustamistapalausunto)',
-  sahko_sijoitusluonnos: 'Sähköliitoskohta',
-  datakaapeli: 'Datakaapeli',
-  general: 'Yleiset tiedostot'
-};
+interface Detail extends Submission {
+  fields: unknown;
+  files: Attachments;
+}
 
-// Mapping of field names to human-readable labels for form fields
-const FIELD_LABELS: Record<string, string> = {
-  vesi_viemari_liitos: 'Vesi- ja viemäriliitoskohtalausunto ja johtokartta',
-  sokkelin_korko: 'Sokkelin korko',
-  talousrakennus_ulkomitat: 'Talousrakennus ulkomitat',
-  sahko_liittymiskohta: 'Sähköliittymiskohta',
-  radonin_torjunta: 'Radonin torjunta',
-  sahkoverkkoyhtio: 'Sähköverkkoyhtiö',
-  paasulakekoko: 'Pääsulakekoko',
-  datakaapeli: 'Datakaapeli',
-  lamponlahde: 'Lämmönlähde',
-  viemarointi: 'Viemäröinti',
-  talousrakennus_kylma_vesi: 'Tuleeko talousrakennukseen kylmä vesi?',
-  talousrakennus_lamminvesi: 'Tuleeko talousrakennukseen lämminvesi ja lämpimänveden kierto?',
-  talousrakennus_viemari: 'Tuleeko talousrakennukseen viemäri?',
-  talousrakennus_lammityskanaali: 'Tuleeko talousrakennukseen lämmityskanaali?',
-  salaoja_sadevesi: 'Salaoja ja sadevesi'
-};
+interface FileChange {
+  id?: number;
+  fieldName: string;
+  fileName: string;
+}
 
-export default function SubmissionView() {
-  const { id } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const [submission, setSubmission] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-  const [parsedFields, setParsedFields] = useState<Record<string, any> | null>(null);
-  const [changes, setChanges] = useState<any>(null);
-  const [changesLoading, setChangesLoading] = useState(false);
+interface Changes {
+  isFirstSubmission: boolean;
+  fieldsChanged: { field: string; oldValue: unknown; newValue: unknown }[];
+  filesAdded: FileChange[];
+  filesRemoved: FileChange[];
+}
 
-  useEffect(() => {
-    const customerToken = searchParams.get('customer');
-    if (customerToken) {
-      fetchByCustomer(customerToken);
-    } else if (id) {
-      fetchById(id);
-    }
-  }, [id, searchParams]);
-
-  const fetchById = async (submissionId: string) => {
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submissionId}`
-      );
-      const submission = response.data.submission;
-      
-      console.log('Submission data:', submission);
-      console.log('Fields type:', typeof submission.fields);
-      console.log('Fields value:', submission.fields);
-      
-      // Ensure fields is an object, not a string
-      if (!submission.fields) {
-        submission.fields = {};
-      } else if (typeof submission.fields === 'string') {
-        try {
-          submission.fields = JSON.parse(submission.fields);
-        } catch (e) {
-          console.error('Error parsing fields:', e);
-          submission.fields = {};
-        }
-      }
-      
-      // Parse fields BEFORE setting submission
-      let parsedFieldsData: Record<string, any> = {};
-      if (submission.fields) {
-        let fields = submission.fields;
-        console.log('Raw fields from backend:', fields);
-        console.log('Fields type:', typeof fields);
-        
-        // Check if fields is a string-like object (has numeric keys)
-        // This happens when a string is treated as an object
-        if (typeof fields === 'object' && !Array.isArray(fields) && Object.keys(fields).every(key => !isNaN(Number(key)))) {
-          // It's a string that was converted to an object - convert it back
-          const stringValue = Object.values(fields).join('');
-          console.log('Reconstructed string:', stringValue);
-          try {
-            fields = JSON.parse(stringValue);
-            console.log('Parsed fields:', fields);
-          } catch (e) {
-            console.error('Error parsing fields:', e);
-            fields = {};
-          }
-        } else if (typeof fields === 'string') {
-          try {
-            fields = JSON.parse(fields);
-            console.log('Parsed fields:', fields);
-          } catch (e) {
-            console.error('Error parsing fields:', e);
-            fields = {};
-          }
-        }
-        
-        if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
-          parsedFieldsData = fields;
-        }
-      }
-      
-      console.log('Setting parsedFields:', parsedFieldsData);
-      setParsedFields(parsedFieldsData);
-      setSubmission(submission);
-
-      // Fetch changes vs previous version (if any)
-      setChangesLoading(true);
-      try {
-        const changesRes = await axios.get(
-          `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submissionId}/changes`
-        );
-        setChanges(changesRes.data);
-      } catch (e) {
-        console.error('Error fetching submission changes:', e);
-        setChanges(null);
-      } finally {
-        setChangesLoading(false);
-      }
-    } catch (error) {
-      console.error('Error fetching submission:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchByCustomer = async (token: string) => {
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/customers/${token}/submissions`
-      );
-      if (response.data.submissions && response.data.submissions.length > 0) {
-        // Get the latest submission (already has fields and files from backend)
-        const submission = response.data.submissions[0];
-        
-        // Parse fields BEFORE setting submission
-        let parsedFieldsData: Record<string, any> = {};
-        if (submission.fields) {
-          let fields = submission.fields;
-          console.log('Raw fields from backend (customer):', fields);
-          console.log('Fields type:', typeof fields);
-          
-          // Check if fields is a string-like object (has numeric keys)
-          // This happens when a string is treated as an object
-          if (typeof fields === 'object' && !Array.isArray(fields) && Object.keys(fields).every(key => !isNaN(Number(key)))) {
-            // It's a string that was converted to an object - convert it back
-            const stringValue = Object.values(fields).join('');
-            console.log('Reconstructed string (customer):', stringValue);
-            try {
-              fields = JSON.parse(stringValue);
-              console.log('Parsed fields (customer):', fields);
-            } catch (e) {
-              console.error('Error parsing fields:', e);
-              fields = {};
-            }
-          } else if (typeof fields === 'string') {
-            try {
-              fields = JSON.parse(fields);
-              console.log('Parsed fields (customer):', fields);
-            } catch (e) {
-              console.error('Error parsing fields:', e);
-              fields = {};
-            }
-          }
-          
-          if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
-            parsedFieldsData = fields;
-          }
-        }
-        
-        console.log('Setting parsedFields (customer):', parsedFieldsData);
-        setParsedFields(parsedFieldsData);
-        setSubmission(submission);
-      } else {
-        setLoading(false);
-      }
-    } catch (error) {
-      console.error('Error fetching submission:', error);
-      setLoading(false);
-    }
-  };
-
-  const exportPDF = async () => {
-    if (!submission?.id) return;
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submission.id}/pdf`,
-        { responseType: 'blob' }
-      );
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `submission-${submission.id}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-    } catch (error) {
-      console.error('Error exporting PDF:', error);
-    }
-  };
-
-  const exportZip = async () => {
-    if (!submission?.id) return;
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submission.id}/zip`,
-        { responseType: 'blob' }
-      );
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `submission-${submission.id}-files.zip`);
-      document.body.appendChild(link);
-      link.click();
-    } catch (error) {
-      console.error('Error exporting ZIP:', error);
-      alert('Liitteiden lataus epäonnistui');
-    }
-  };
-
-  const downloadSubmissionFile = async (fileId: number, fileName: string) => {
-    if (!submission?.id) return;
-    try {
-      const response = await axios.get(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submission.id}/files/${fileId}`,
-        { responseType: 'blob' }
-      );
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', fileName || `submission-${submission.id}-file-${fileId}`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error('Error downloading file:', error);
-      alert('Tiedoston lataus epäonnistui');
-    }
-  };
-
-  if (loading) {
-    return <div className="container">Ladataan...</div>;
+// Older submissions may contain a JSON string or its indexed characters.
+function parseAnswers(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === 'object' && Object.keys(raw).every(key => /^\d+$/.test(key))) {
+    raw = Object.values(raw).join('');
   }
-
-  if (!submission) {
-    return <div className="container">Vastausta ei löytynyt</div>;
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch { return {}; }
   }
+  return raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+}
 
+// Read the same Finnish labels and choices as the customer form.
+const questions = sections.flatMap(section => section.questions);
+const labels: Record<string, string> = { ei_talousrakennusta: 'Ei erillistä talousrakennusta' };
+const fileLabels: Record<string, string> = { general: 'Muut liitteet' };
+const groups = sections.map(section => {
+  const keys: string[] = section.id === 'talousrakennus' ? ['ei_talousrakennusta'] : [];
+  for (const q of section.questions) {
+    keys.push(q.key);
+    labels[q.key] = q.label;
+    if (q.choices?.muu) {
+      keys.push(`${q.key}_muu`);
+      labels[`${q.key}_muu`] = `${q.label} – tarkennus`;
+    }
+    if (q.skip) {
+      keys.push(q.skip.key);
+      labels[q.skip.key] = q.skip.label;
+    }
+    if (q.attachment) fileLabels[q.attachment.key] = q.attachment.label;
+  }
+  return { title: section.title, keys };
+});
+
+function answer(key: string, value: unknown) {
+  const text = Array.isArray(value) ? value.join(', ') : typeof value === 'object' && value !== null
+    ? JSON.stringify(value) : String(value ?? '');
+  return questions.find(q => q.key === key)?.choices?.[text] || text.trim();
+}
+
+type DownloadFile = (path: string, name: string) => void;
+
+function ChangeSummary({ id, download }: { id: number; download: DownloadFile }) {
+  const { data, error, retry } = useStaffData<Changes>(`/submissions/${id}/changes`);
+  if (!data) return <DataState error={error} retry={retry} />;
+  if (data.isFirstSubmission) return <p>Tämä on asiakkaan ensimmäinen lähetys.</p>;
+  if (!data.fieldsChanged.length && !data.filesAdded.length && !data.filesRemoved.length) {
+    return <p>Ei muutoksia edelliseen versioon.</p>;
+  }
   return (
-    <div className="container">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-        <h1>Lomakkeen vastaus</h1>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button onClick={exportZip} className="btn btn-secondary">
-            Lataa kaikki liitteet zip-pakettina
-          </button>
-          <button onClick={exportPDF} className="btn btn-primary">
-            Vie PDF:ksi
-          </button>
+    <dl className="answer-list">
+      {data.fieldsChanged.map(({ field, oldValue, newValue }) => (
+        <div key={field}>
+          <dt>{labels[field] || field.replace(/_/g, ' ')}</dt>
+          <dd className="change">
+            <span>{answer(field, oldValue) || 'Ei vastausta'}</span><ArrowRight size={16} aria-label="Uusi arvo" />
+            <strong>{answer(field, newValue) || 'Ei vastausta'}</strong>
+          </dd>
         </div>
-      </div>
-
-      <div className="card">
-        <h2>Asiakastiedot</h2>
-        <p><strong>Nimi:</strong> {submission.customer_name}</p>
-        <p><strong>Sähköposti:</strong> {submission.customer_email}</p>
-        <p><strong>Status:</strong> {submission.status}</p>
-        {submission.submitted_at && (
-          <p><strong>Lähetetty:</strong> {new Date(submission.submitted_at).toLocaleString('fi-FI')}</p>
-        )}
-      </div>
-
-      <div className="card">
-        <h2>Mikä muuttui edelliseen?</h2>
-        {changesLoading ? (
-          <p>Ladataan muutoksia...</p>
-        ) : !changes ? (
-          <p>Muutostietoja ei saatavilla.</p>
-        ) : changes.isFirstSubmission ? (
-          <p>Tämä on asiakkaan ensimmäinen lähetys.</p>
-        ) : (changes.fieldsChanged?.length || changes.filesAdded?.length || changes.filesRemoved?.length) ? (
-          <>
-            {changes.fieldsChanged?.length > 0 && (
-              <>
-                <h3>Muuttuneet vastaukset</h3>
-                {changes.fieldsChanged.map((c: any, idx: number) => {
-                  const label = FIELD_LABELS[c.field] || c.field.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
-                  const oldText = Array.isArray(c.oldValue) ? c.oldValue.join(', ') : (typeof c.oldValue === 'object' ? JSON.stringify(c.oldValue) : String(c.oldValue));
-                  const newText = Array.isArray(c.newValue) ? c.newValue.join(', ') : (typeof c.newValue === 'object' ? JSON.stringify(c.newValue) : String(c.newValue));
-                  return (
-                    <div key={idx} style={{ marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
-                      <strong>{label}:</strong>
-                      <div><small>Ennen:</small> {oldText}</div>
-                      <div><small>Nyt:</small> {newText}</div>
-                    </div>
-                  );
-                })}
-              </>
-            )}
-
-            {(changes.filesAdded?.length > 0 || changes.filesRemoved?.length > 0) && (
-              <>
-                <h3>Liitteet</h3>
-                {changes.filesAdded?.length > 0 && (
-                  <>
-                    <strong>Lisätyt</strong>
-                    <ul style={{ marginTop: '5px', marginLeft: '20px', listStyleType: 'disc' }}>
-                      {changes.filesAdded.map((f: any, idx: number) => {
-                        const label = FILE_FIELD_LABELS[f.fieldName] || f.fieldName;
-                        const fileHref = f.id != null
-                          ? `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/submissions/${submission.id}/files/${f.id}`
-                          : (f.url?.startsWith('http://') || f.url?.startsWith('https://') ? f.url : `${import.meta.env.VITE_API_URL || 'http://localhost:3001'}${f.url || ''}`);
-                        return (
-                          <li key={`a-${idx}`} style={{ marginBottom: '5px' }}>
-                            {label}:&nbsp;
-                            {f.id != null ? (
-                              <button
-                                type="button"
-                                onClick={() => downloadSubmissionFile(f.id, f.fileName)}
-                                style={{
-                                  background: 'none',
-                                  border: 'none',
-                                  color: '#007bff',
-                                  textDecoration: 'underline',
-                                  cursor: 'pointer',
-                                  padding: 0,
-                                  font: 'inherit'
-                                }}
-                              >
-                                {f.fileName}
-                              </button>
-                            ) : (
-                              <a
-                                href={fileHref}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ color: '#007bff', textDecoration: 'underline' }}
-                              >
-                                {f.fileName}
-                              </a>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-
-                {changes.filesRemoved?.length > 0 && (
-                  <>
-                    <strong>Poistetut</strong>
-                    <ul style={{ marginTop: '5px', marginLeft: '20px', listStyleType: 'disc' }}>
-                      {changes.filesRemoved.map((f: any, idx: number) => {
-                        const label = FILE_FIELD_LABELS[f.fieldName] || f.fieldName;
-                        return (
-                          <li key={`r-${idx}`} style={{ marginBottom: '5px' }}>
-                            {label}: {f.fileName}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-              </>
-            )}
-          </>
-        ) : (
-          <p>Ei muutoksia edelliseen lähetykseen verrattuna.</p>
-        )}
-      </div>
-
-      <div className="card">
-        <h2>Vastaukset</h2>
-        {(() => {
-          const hasFormFields = parsedFields && Object.keys(parsedFields).length > 0;
-          const hasFiles = submission.files && Object.keys(submission.files).length > 0;
-          
-          if (!hasFormFields && !hasFiles) {
-            return <p>Ei vastauksia.</p>;
-          }
-          
-          return (
-            <>
-              {/* Display form field responses */}
-              {hasFormFields && Object.entries(parsedFields).map(([key, value]: [string, any]) => {
-                // Skip empty values
-                if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) {
-                  return null;
-                }
-                
-                // Format field name - use custom label if available, otherwise format automatically
-                const fieldName = FIELD_LABELS[key] || key
-                  .replace(/_/g, ' ')
-                  .replace(/\b\w/g, (l) => l.toUpperCase());
-                
-                // Format value
-                let displayValue = '';
-                if (Array.isArray(value)) {
-                  displayValue = value.join(', ');
-                } else if (typeof value === 'object') {
-                  displayValue = JSON.stringify(value);
-                } else {
-                  displayValue = String(value);
-                }
-                
-                return (
-                  <div key={key} style={{ marginBottom: '15px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
-                    <strong>{fieldName}:</strong> {displayValue}
-                  </div>
-                );
-              })}
-              
-              {/* Display file upload fields */}
-              {hasFiles && Object.entries(submission.files)
-                .sort(([a], [b]) => {
-                  // Sort by predefined order if available, otherwise alphabetically
-                  const orderA = Object.keys(FILE_FIELD_LABELS).indexOf(a);
-                  const orderB = Object.keys(FILE_FIELD_LABELS).indexOf(b);
-                  if (orderA !== -1 && orderB !== -1) return orderA - orderB;
-                  if (orderA !== -1) return -1;
-                  if (orderB !== -1) return 1;
-                  return a.localeCompare(b);
-                })
-                .map(([fieldName, files]: [string, any]) => {
-                  // Get label from mapping - must match exactly with form labels
-                  const label = FILE_FIELD_LABELS[fieldName] || fieldName.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-                  if (!FILE_FIELD_LABELS[fieldName]) {
-                    console.warn(`Missing label mapping for field: ${fieldName}. Using formatted field name instead.`);
-                  }
-                  return (
-                    <div key={fieldName} style={{ marginBottom: '15px', paddingBottom: '10px', borderBottom: '1px solid #eee' }}>
-                      <strong>{label}:</strong>
-                      <ul style={{ marginTop: '5px', marginLeft: '20px', listStyleType: 'disc' }}>
-                        {files.map((file: any, idx: number) => (
-                          <li key={idx} style={{ marginBottom: '5px' }}>
-                            <button
-                              type="button"
-                              onClick={() => downloadSubmissionFile(file.id, file.name)}
-                              style={{
-                                background: 'none',
-                                border: 'none',
-                                color: '#007bff',
-                                textDecoration: 'underline',
-                                cursor: 'pointer',
-                                padding: 0,
-                                font: 'inherit'
-                              }}
-                            >
-                              {file.name}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  );
-                })}
-            </>
-          );
-        })()}
-      </div>
-    </div>
+      ))}
+      {data.filesAdded.map(file => (
+        <div key={`add-${file.fieldName}-${file.fileName}`}>
+          <dt>Lisätty · {fileLabels[file.fieldName] || file.fieldName}</dt>
+          <dd>{file.id ? <button className="text-link" onClick={() => download(`files/${file.id}`, file.fileName)}>
+            <Download size={16} />{file.fileName}</button> : file.fileName}</dd>
+        </div>
+      ))}
+      {data.filesRemoved.map(file => (
+        <div key={`remove-${file.fieldName}-${file.fileName}`}>
+          <dt>Poistettu · {fileLabels[file.fieldName] || file.fieldName}</dt><dd>{file.fileName}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
+function Delivery({ item }: { item: Detail }) {
+  const { state } = useLocation();
+  const [downloading, setDownloading] = useState('');
+  const [error, setError] = useState('');
+  const fields = parseAnswers(item.fields);
+  const otherKeys = Object.keys(fields).filter(key => !Object.hasOwnProperty.call(labels, key));
+  const visible = [...groups, { title: 'Muut tiedot', keys: otherKeys }]
+    .map(group => ({ ...group, keys: group.keys.filter(key => answer(key, fields[key])) }))
+    .filter(group => group.keys.length);
+  const attachments = Object.entries(item.files || {}).filter(([, list]) => list.length);
+  const from = state?.from || '/submissions';
+
+  async function download(path: string, name: string) {
+    setDownloading(path);
+    setError('');
+    try {
+      const response = await axios.get<Blob>(`${staffApi}/submissions/${item.id}/${path}`, { responseType: 'blob' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(response.data);
+      link.download = name;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      setError(`Tiedoston ${name} lataus epäonnistui. Yritä uudelleen.`);
+    } finally {
+      setDownloading('');
+    }
+  }
+
+  return (
+    <>
+      <PageHeading title={item.customer_name} back={[from, from === '/dashboard' ? 'Työpöytä' : 'Vastaukset']}
+        actions={<>
+          <button className="button" disabled={!!downloading || !attachments.length}
+            onClick={() => download('zip', `submission-${item.id}-files.zip`)}>
+            <FileArchive size={17} />{downloading === 'zip' ? 'Ladataan…' : 'Liitteet ZIP'}
+          </button>
+          <button className="button primary" disabled={!!downloading}
+            onClick={() => download('pdf', `submission-${item.id}.pdf`)}>
+            <FileText size={17} />{downloading === 'pdf' ? 'Ladataan…' : 'Vie PDF:ksi'}
+          </button>
+        </>}>
+        <p>{item.customer_email}</p>
+      </PageHeading>
+      <div className="shell content delivery-view">
+        <div className="delivery-meta">
+          <SubmissionStatus status={item.status} />
+          {item.submitted_at && <span>{formatDate(item.submitted_at, true)}</span>}
+          {item.version && <strong>Versio {item.version}</strong>}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <section className="panel detail-box">
+          <h2>Muutokset edelliseen versioon</h2>
+          <ChangeSummary id={item.id} download={download} />
+        </section>
+        <section className="panel detail-box">
+          <h2>Vastaukset</h2>
+          {!visible.length && <p>Ei täytettyjä vastauksia.</p>}
+          {visible.map(group => (
+            <div className="answer-group" key={group.title}>
+              <h3>{group.title}</h3>
+              <dl className="answer-list">
+                {group.keys.map(key => (
+                  <div key={key}><dt>{labels[key] || key.replace(/_/g, ' ')}</dt><dd>{answer(key, fields[key])}</dd></div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </section>
+        <section className="panel detail-box">
+          <h2>Liitteet</h2>
+          {!attachments.length && <p>Ei liitteitä.</p>}
+          <dl className="answer-list">
+            {attachments.map(([key, files]) => (
+              <div key={key}>
+                <dt>{fileLabels[key] || key.replace(/_/g, ' ')}</dt>
+                <dd className="file-links">{files.map(file => (
+                  <button key={file.id} className="text-link" disabled={!!downloading}
+                    onClick={() => download(`files/${file.id}`, file.name)}>
+                    <Paperclip size={16} />{downloading === `files/${file.id}` ? 'Ladataan…' : file.name}
+                  </button>
+                ))}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </div>
+    </>
+  );
+}
+
+export default function SubmissionView() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const token = params.get('customer');
+  const path = token ? `/customers/${encodeURIComponent(token)}/submissions` : `/submissions/${id}`;
+  const { data, error, retry } = useStaffData<{ submission?: Detail; submissions?: Detail[] }>(path);
+  const item = data?.submission || data?.submissions?.[0];
+  if (!item) return (
+    <div className="shell content">
+      <DataState error={error} retry={retry} empty={data && 'Vastausta ei löytynyt.'} />
+    </div>
+  );
+  return <Delivery key={item.id} item={item} />;
+}

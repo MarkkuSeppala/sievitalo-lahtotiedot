@@ -1,57 +1,49 @@
+import { useState } from 'react';
+import { ArrowRight, Plus, UsersRound, UserRoundPlus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
+import { SearchBox } from '../components/StaffUI';
+import { SubmissionTable } from './SubmissionList';
 
 export default function Dashboard() {
   const { user } = useAuth();
-
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const designer = user?.role === 'suunnittelija';
   return (
-    <div className="container">
-      <h1 style={{ marginBottom: '20px' }}>Dashboard</h1>
-
-      <div className="card">
-        <h2>Tervetuloa</h2>
-        <p>Käytä navigaatiota siirtyäksesi eri osioihin.</p>
-      </div>
-
-      {(user?.role === 'edustaja' || user?.role === 'admin') && (
-        <div className="card">
-          <h3 style={{ marginBottom: '15px' }}>Toiminnot</h3>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <Link to="/customers" className="btn btn-primary">
-              Asiakkaat
-            </Link>
-            <Link to="/customers/new" className="btn btn-primary">
-              Luo uusi asiakastunnus
-            </Link>
+    <>
+      <div className="desk-intro">
+        <div className="shell">
+          <div>
+            <h1>Suunnittelun lähtötiedot</h1>
+            <div className="actions">
+              {designer ? (
+                <form className="desk-search" onSubmit={event => {
+                  event.preventDefault();
+                  navigate(`/submissions?${new URLSearchParams({ q: query.trim() })}`);
+                }}>
+                  <SearchBox value={query} onChange={setQuery} label="Hae asiakkaan vastauksia" />
+                  <button className="button primary">Hae</button>
+                </form>
+              ) : (
+                <>
+                  <Link to="/customers/new" className="button primary"><Plus size={18} />Uusi asiakas</Link>
+                  <Link to="/customers" className="button"><UsersRound size={18} />Asiakkaat</Link>
+                  {user?.role === 'admin' && <Link to="/representatives/new" className="text-link"><UserRoundPlus size={17} />Luo käyttäjä</Link>}
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-
-      <div className="card">
-        <h3 style={{ marginBottom: '15px' }}>Lomakkeet</h3>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <Link to="/submissions" className="btn btn-primary">
-            Tarkastele vastauksia
-          </Link>
-          {user?.role === 'edustaja' && (
-            <Link to="/customers" className="btn btn-secondary">
-              Asiakkaat
-            </Link>
-          )}
+          <img className="house" src="/talo.png" alt="" />
         </div>
       </div>
-
-      {user?.role === 'admin' && (
-        <div className="card">
-          <h3 style={{ marginBottom: '15px' }}>Järjestelmänhallinta</h3>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <Link to="/representatives/new" className="btn btn-primary">
-              Luo uusi käyttäjä
-            </Link>
-          </div>
+      <section className="shell content">
+        <div className="split toolbar">
+          <h2>Viimeisimmät vastaukset</h2>
+          <Link to="/submissions" className="text-link">Näytä kaikki <ArrowRight size={16} /></Link>
         </div>
-      )}
-    </div>
+        <SubmissionTable recent />
+      </section>
+    </>
   );
 }
-
