@@ -750,7 +750,7 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
               checked={fields.paasulakekoko === '3x35'}
               onChange={(e) => handleChange('paasulakekoko', e.target.value)}
             />
-            <label htmlFor="sulake_3x35">3x35 A (ellei tämä jo sisälly sopimukseen, lisähinta on 150 euroa). Tämä on ainoastaan sulakepohjan koko.</label>
+            <label htmlFor="sulake_3x35">3x35 A (ellei tämä jo sisälly sopimukseen, lisähinta on 150 euroa). Edellyttää myös vastaavan kokoista liittymäsopimusta sähköverkkoyhtiöstä.</label>
           </div>
           <div className="radio-option">
             <input
