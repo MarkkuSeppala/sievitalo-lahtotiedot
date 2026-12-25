@@ -406,6 +406,7 @@ export const exportSubmissionPDF = async (req: AuthRequest, res: Response) => {
       radonin_torjunta: 'Radonin torjunta',
       sahkoverkkoyhtio: 'Sähköverkkoyhtiö',
       paasulakekoko: 'Pääsulakekoko',
+      datakaapeli: 'Datakaapeli',
       lamponlahde: 'Lämmönlähde',
       viemarointi: 'Viemäröinti',
       salaoja_sadevesi: 'Salaoja ja sadevesi'
@@ -442,6 +443,7 @@ export const exportSubmissionPDF = async (req: AuthRequest, res: Response) => {
       sijoitusluonnos: 'Sijoitusluonnos',
       pohjatutkimus: 'Pohjatutkimusaineisto (maaperätutkimus ja perustamistapalausunto)',
       sahko_sijoitusluonnos: 'Sähköliitoskohta',
+      datakaapeli: 'Datakaapeli',
       general: 'Yleiset tiedostot'
     };
 

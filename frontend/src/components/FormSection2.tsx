@@ -24,6 +24,7 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
     tonttikeskus: '',
     sahko_liittymiskohta: '',
     paasulakekoko: '',
+    datakaapeli: '',
     ...data?.fields
   });
 
@@ -780,6 +781,44 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
         />
         <PendingFilesList fieldName="sahko_sijoitusluonnos" />
         <SavedFilesList fieldName="sahko_sijoitusluonnos" />
+      </div>
+
+      <div className="form-group">
+        <label>Datakaapeli</label>
+        <div className="radio-group">
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="datakaapeli"
+              id="datakaapeli_tulee"
+              value="tulee"
+              checked={fields.datakaapeli === 'tulee'}
+              onChange={(e) => handleChange('datakaapeli', e.target.value)}
+            />
+            <label htmlFor="datakaapeli_tulee">Tontille tulee datakaapeli</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="datakaapeli"
+              id="datakaapeli_ei_tule"
+              value="ei_tule"
+              checked={fields.datakaapeli === 'ei_tule'}
+              onChange={(e) => handleChange('datakaapeli', e.target.value)}
+            />
+            <label htmlFor="datakaapeli_ei_tule">Tontille ei tule datakaapelia</label>
+          </div>
+        </div>
+        <p style={{ fontSize: '12px', color: '#666', marginTop: '10px' }}>
+          Jos datakaapeli tulee tontille, lataa alla olevalla painikkeella kartaapiirros, josta ilmenee mistä kohtaa datakaapeli tulee tontille.
+        </p>
+        <input
+          type="file"
+          multiple
+          onChange={(e) => handleFileChange('datakaapeli', e.target.files)}
+        />
+        <PendingFilesList fieldName="datakaapeli" />
+        <SavedFilesList fieldName="datakaapeli" />
       </div>
 
       <div style={{ marginTop: '30px', display: 'flex', gap: '10px' }}>

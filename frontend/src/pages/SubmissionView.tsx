@@ -10,6 +10,7 @@ const FILE_FIELD_LABELS: Record<string, string> = {
   sijoitusluonnos: 'Sijoitusluonnos',
   pohjatutkimus: 'Pohjatutkimusaineisto (maaperätutkimus ja perustamistapalausunto)',
   sahko_sijoitusluonnos: 'Sähköliitoskohta',
+  datakaapeli: 'Datakaapeli',
   general: 'Yleiset tiedostot'
 };
 
@@ -22,6 +23,7 @@ const FIELD_LABELS: Record<string, string> = {
   radonin_torjunta: 'Radonin torjunta',
   sahkoverkkoyhtio: 'Sähköverkkoyhtiö',
   paasulakekoko: 'Pääsulakekoko',
+  datakaapeli: 'Datakaapeli',
   lamponlahde: 'Lämmönlähde',
   viemarointi: 'Viemäröinti',
   salaoja_sadevesi: 'Salaoja ja sadevesi'
