@@ -656,6 +656,28 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
             <input
               type="radio"
               name="tonttikeskus"
+              id="tontti_asiakashankintana"
+              value="asiakashankintana"
+              checked={fields.tonttikeskus === 'asiakashankintana'}
+              onChange={(e) => handleChange('tonttikeskus', e.target.value)}
+            />
+            <label htmlFor="tontti_asiakashankintana">Tonttikeskus asiakashankintana</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="tonttikeskus"
+              id="tontti_olemassa_oleva"
+              value="olemassa_oleva"
+              checked={fields.tonttikeskus === 'olemassa_oleva'}
+              onChange={(e) => handleChange('tonttikeskus', e.target.value)}
+            />
+            <label htmlFor="tontti_olemassa_oleva">Käytetään tontilla jo olemassa olevaa tonttikeskusta</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="tonttikeskus"
               id="tontti_caruna"
               value="caruna"
               checked={fields.tonttikeskus === 'caruna'}
