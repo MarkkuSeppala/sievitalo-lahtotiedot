@@ -663,6 +663,17 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
             />
             <label htmlFor="tontti_caruna">Carunan toimittama yhdistelmäkaappi (selvitä tämä, jos sähköverkkoyhtiö on Caruna)</label>
           </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="tonttikeskus"
+              id="tontti_vaasan_sahko"
+              value="vaasan_sahko"
+              checked={fields.tonttikeskus === 'vaasan_sahko'}
+              onChange={(e) => handleChange('tonttikeskus', e.target.value)}
+            />
+            <label htmlFor="tontti_vaasan_sahko">Vaasan Sähkö Oy:n toimittama yhdistelmäkaappi</label>
+          </div>
         </div>
       </div>
 
