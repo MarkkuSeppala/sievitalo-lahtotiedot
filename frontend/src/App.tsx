@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useMatch } from 'react-router-dom';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import CustomerList from './pages/CustomerList';
@@ -52,10 +52,11 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
 function AppRoutes() {
   const { user } = useAuth();
+  const customerForm = useMatch('/form/:token');
 
   return (
     <>
-      {user && <Header />}
+      {user && !customerForm && <Header />}
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route

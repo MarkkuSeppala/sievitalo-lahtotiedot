@@ -75,6 +75,14 @@ export const getSubmissionByToken = async (req: Request, res: Response) => {
 
     const customer = customerResult.rows[0];
 
+    const { rows: [latest] } = await pool.query<{ id: number; submitted_at: Date; version: number }>(
+      `SELECT id, submitted_at, version FROM submissions
+       WHERE customer_id = $1 AND status = 'submitted'
+       ORDER BY version DESC NULLS LAST, submitted_at DESC NULLS LAST, created_at DESC
+       LIMIT 1`,
+      [customer.id]
+    );
+
     const cloneSubmissionData = async (fromSubmissionId: number, toSubmissionId: number) => {
       // Clone fields
       await pool.query(
@@ -109,24 +117,29 @@ export const getSubmissionByToken = async (req: Request, res: Response) => {
     if (draftResult.rows.length > 0) {
       submissionId = draftResult.rows[0].id;
     } else {
-      const latestSubmittedResult = await pool.query(
-        `SELECT id FROM submissions
-         WHERE customer_id = $1 AND status = 'submitted'
-         ORDER BY version DESC NULLS LAST, submitted_at DESC NULLS LAST, created_at DESC
-         LIMIT 1`,
-        [customer.id]
-      );
-
       const newDraft = await pool.query(
         'INSERT INTO submissions (customer_id, status, created_at) VALUES ($1, $2, NOW()) RETURNING id',
         [customer.id, 'draft']
       );
       submissionId = newDraft.rows[0].id;
 
-      if (latestSubmittedResult.rows.length > 0) {
-        await cloneSubmissionData(latestSubmittedResult.rows[0].id, submissionId);
+      if (latest) {
+        await cloneSubmissionData(latest.id, submissionId);
       }
     }
+
+    // Cloned files have new row IDs. Compare their stored references instead,
+    // including files removed from the draft since the last delivery.
+    const changes = latest && await pool.query<{ field_name: string }>(
+      `SELECT field_name FROM submission_fields
+       WHERE submission_id IN ($1, $2) AND field_value NOT IN ('', '""')
+       GROUP BY field_name, field_value HAVING COUNT(DISTINCT submission_id) = 1
+       UNION
+       SELECT field_name FROM submission_files
+       WHERE submission_id IN ($1, $2)
+       GROUP BY field_name, file_name, file_url HAVING COUNT(DISTINCT submission_id) = 1`,
+      [submissionId, latest.id]
+    );
 
     // Get all field values
     const fieldsResult = await pool.query(
@@ -164,6 +177,11 @@ export const getSubmissionByToken = async (req: Request, res: Response) => {
 
     res.json({
       customer,
+      lastDelivery: latest ? {
+        submittedAt: latest.submitted_at,
+        version: latest.version,
+        changedFields: changes.rows.map(row => row.field_name)
+      } : null,
       submission: {
         id: submissionId,
         fields,
@@ -204,6 +222,9 @@ export const saveSubmission = async (req: Request, res: Response) => {
     );
 
     let submissionId: number;
+    if (req.body.draftId && Number(req.body.draftId) !== submissionResult.rows[0]?.id) {
+      return res.status(409).json({ error: 'Draft has changed' });
+    }
     if (submissionResult.rows.length > 0) {
       submissionId = submissionResult.rows[0].id;
     } else {
@@ -413,6 +434,9 @@ export const submitForm = async (req: Request, res: Response) => {
     );
 
     let submissionId: number;
+    if (req.body.draftId && Number(req.body.draftId) !== draftResult.rows[0]?.id) {
+      return res.status(409).json({ error: 'Draft has changed' });
+    }
     if (draftResult.rows.length > 0) {
       submissionId = draftResult.rows[0].id;
     } else {
