@@ -26,6 +26,10 @@ const FIELD_LABELS: Record<string, string> = {
   datakaapeli: 'Datakaapeli',
   lamponlahde: 'Lämmönlähde',
   viemarointi: 'Viemäröinti',
+  talousrakennus_kylma_vesi: 'Tuleeko talousrakennukseen kylmä vesi?',
+  talousrakennus_lamminvesi: 'Tuleeko talousrakennukseen lämminvesi ja lämpimänveden kierto?',
+  talousrakennus_viemari: 'Tuleeko talousrakennukseen viemäri?',
+  talousrakennus_lammityskanaali: 'Tuleeko talousrakennukseen lämmityskanaali?',
   salaoja_sadevesi: 'Salaoja ja sadevesi'
 };
 

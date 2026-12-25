@@ -17,6 +17,10 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
     vesijohtotiedot: '',
     salaoja_sadevesi: '',
     viemarointi: '',
+    talousrakennus_kylma_vesi: '',
+    talousrakennus_lamminvesi: '',
+    talousrakennus_viemari: '',
+    talousrakennus_lammityskanaali: '',
     liesituuletin: '',
     lamponlahde: '',
     radonin_torjunta: '',
@@ -418,6 +422,123 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
                 placeholder="Määritä"
               />
             )}
+          </div>
+        </div>
+      </div>
+
+      <div className="form-group">
+        <label>Erillisen talousrakennuksen (talli, pihasauna tms.) tiedot asemapiirrustusta varten.</label>
+        <p style={{ fontSize: '12px', color: '#666' }}>
+          HUOM! Talon ja talousrakennuksen väliset putket tai varaukset asiakashankintana.
+        </p>
+        <p style={{ fontSize: '12px', color: '#666' }}>
+          Mikäli erillistä talousrakennusta ei ole tulossa seuraavat valinnat voi jättää tyhjiksi.
+        </p>
+
+        <label style={{ marginTop: '12px' }}>Tuleeko talousrakennukseen kylmä vesi?</label>
+        <div className="radio-group">
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_kylma_vesi"
+              id="talous_kylma_vesi_tulee"
+              value="tulee"
+              checked={fields.talousrakennus_kylma_vesi === 'tulee'}
+              onChange={(e) => handleChange('talousrakennus_kylma_vesi', e.target.value)}
+            />
+            <label htmlFor="talous_kylma_vesi_tulee">Tulee</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_kylma_vesi"
+              id="talous_kylma_vesi_ei_tule"
+              value="ei_tule"
+              checked={fields.talousrakennus_kylma_vesi === 'ei_tule'}
+              onChange={(e) => handleChange('talousrakennus_kylma_vesi', e.target.value)}
+            />
+            <label htmlFor="talous_kylma_vesi_ei_tule">Ei tule</label>
+          </div>
+        </div>
+
+        <label style={{ marginTop: '12px' }}>Tuleeko talousrakennukseen lämminvesi ja lämpimänveden kierto?</label>
+        <div className="radio-group">
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_lamminvesi"
+              id="talous_lamminvesi_tulee"
+              value="tulee"
+              checked={fields.talousrakennus_lamminvesi === 'tulee'}
+              onChange={(e) => handleChange('talousrakennus_lamminvesi', e.target.value)}
+            />
+            <label htmlFor="talous_lamminvesi_tulee">Tulee</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_lamminvesi"
+              id="talous_lamminvesi_ei_tule"
+              value="ei_tule"
+              checked={fields.talousrakennus_lamminvesi === 'ei_tule'}
+              onChange={(e) => handleChange('talousrakennus_lamminvesi', e.target.value)}
+            />
+            <label htmlFor="talous_lamminvesi_ei_tule">Ei tule</label>
+          </div>
+        </div>
+        <p style={{ fontSize: '12px', color: '#666', marginTop: '8px' }}>
+          Huom! Lämpimänveden tuonti talousrakennukselle vaatii myös lämpimänveden kiertovesipumpun. Pumpun lisäkustannus on 800-900 € mikäli sitä ei ole sisällytetty valmiiksi toimitukseen.
+        </p>
+
+        <label style={{ marginTop: '12px' }}>Tuleeko talousrakennukseen viemäri?</label>
+        <div className="radio-group">
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_viemari"
+              id="talous_viemari_tulee"
+              value="tulee"
+              checked={fields.talousrakennus_viemari === 'tulee'}
+              onChange={(e) => handleChange('talousrakennus_viemari', e.target.value)}
+            />
+            <label htmlFor="talous_viemari_tulee">Tulee</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_viemari"
+              id="talous_viemari_ei_tule"
+              value="ei_tule"
+              checked={fields.talousrakennus_viemari === 'ei_tule'}
+              onChange={(e) => handleChange('talousrakennus_viemari', e.target.value)}
+            />
+            <label htmlFor="talous_viemari_ei_tule">Ei tule</label>
+          </div>
+        </div>
+
+        <label style={{ marginTop: '12px' }}>Tuleeko talousrakennukseen lämmityskanaali?</label>
+        <div className="radio-group">
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_lammityskanaali"
+              id="talous_lammityskanaali_tulee"
+              value="tulee"
+              checked={fields.talousrakennus_lammityskanaali === 'tulee'}
+              onChange={(e) => handleChange('talousrakennus_lammityskanaali', e.target.value)}
+            />
+            <label htmlFor="talous_lammityskanaali_tulee">Tulee</label>
+          </div>
+          <div className="radio-option">
+            <input
+              type="radio"
+              name="talousrakennus_lammityskanaali"
+              id="talous_lammityskanaali_ei_tule"
+              value="ei_tule"
+              checked={fields.talousrakennus_lammityskanaali === 'ei_tule'}
+              onChange={(e) => handleChange('talousrakennus_lammityskanaali', e.target.value)}
+            />
+            <label htmlFor="talous_lammityskanaali_ei_tule">Ei tule</label>
           </div>
         </div>
       </div>
