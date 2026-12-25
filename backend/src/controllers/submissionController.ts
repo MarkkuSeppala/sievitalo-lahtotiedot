@@ -441,7 +441,7 @@ export const exportSubmissionPDF = async (req: AuthRequest, res: Response) => {
       vesi_viemari_lausunto: 'Mikäli vesi- ja viemäriliitoskohtalausunto ja johtokartta tarvitaan, lataa dokumentit tässä.',
       sijoitusluonnos: 'Sijoitusluonnos',
       pohjatutkimus: 'Pohjatutkimusaineisto (maaperätutkimus ja perustamistapalausunto)',
-      sahko_sijoitusluonnos: 'Sijoitusluonnos sähköasemapiirrosta varten.',
+      sahko_sijoitusluonnos: 'Sähköliitoskohta',
       general: 'Yleiset tiedostot'
     };
 

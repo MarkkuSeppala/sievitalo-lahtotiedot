@@ -768,14 +768,10 @@ export default function FormSection2({ data, onSave, onDeleteFile, onDownloadFil
 
       <div className="form-group">
         <label>
-          Sijoitusluonnos sähköasemapiirrosta varten.
+          Sähköliitoskohta
         </label>
         <p style={{ fontSize: '12px', color: '#666' }}>
-          Piirros tontista ja rakennuksista, johon piirretty viiva osoittamaan tulevaa sähkökaapelin linjaa maan alla.
-        </p>
-        <p style={{ fontSize: '12px', color: '#666' }}>
-          Tässä vaiheessa ei aina tiedetä tarkkaa kaapelin paikkaa. Vedä siinä tapauksessa kuvaan viiva,
-          joka alkaa kohdasta, jossa sähkökaapeli tulee tontille ja päättyy talon tekniseen tilaan.
+          Hanki sähköverkkoyhtiöstä kartta, josta ilmenee tontille tulevan syöttökaapelin sähköliitoskohta
         </p>
         <input
           type="file"
